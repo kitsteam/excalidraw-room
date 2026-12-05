@@ -34,6 +34,9 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN pnpm build
 
+# Drop the dev dependencies, so the image holds runtime packages only.
+RUN yarn workspaces focus --production
+
 FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS production
 ENV NODE_ENV=production
 ENV PM2_HOME=/home/node/app-pm2/.pm2
@@ -57,6 +60,8 @@ WORKDIR /home/node/app
 
 # copy config and app:
 COPY --chown=nobody:nobody pm2.production.json /home/node/app/
+# The package.json names the app in the SBOM and sets "type": "module".
+COPY --chown=nobody:nobody package.json /home/node/app/
 COPY --chown=nobody:nobody --from=production_buildstage /home/node/app/dist /home/node/app/dist
 COPY --chown=nobody:nobody --from=production_buildstage /home/node/app/node_modules /home/node/app/node_modules
 
