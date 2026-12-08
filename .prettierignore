@@ -1,1 +1,7 @@
+# Build output and caches
+dist/
+coverage/
+.pnpm-store/
+
+# Generated or vendored
 pnpm-lock.yaml

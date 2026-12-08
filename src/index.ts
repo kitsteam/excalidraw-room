@@ -1,7 +1,7 @@
-import debug from "debug";
-import express from "express";
-import http from "http";
-import { Server as SocketIO } from "socket.io";
+import debug from 'debug';
+import express from 'express';
+import http from 'http';
+import { Server as SocketIO } from 'socket.io';
 
 type UserToFollow = {
   socketId: string;
@@ -9,24 +9,24 @@ type UserToFollow = {
 };
 type OnUserFollowedPayload = {
   userToFollow: UserToFollow;
-  action: "FOLLOW" | "UNFOLLOW";
+  action: 'FOLLOW' | 'UNFOLLOW';
 };
 
-const serverDebug = debug("server");
-const ioDebug = debug("io");
-const socketDebug = debug("socket");
+const serverDebug = debug('server');
+const ioDebug = debug('io');
+const socketDebug = debug('socket');
 
 const app = express();
 const port =
-  process.env.PORT || (process.env.NODE_ENV !== "development" ? 80 : 3002); // default port to listen
+  process.env.PORT || (process.env.NODE_ENV !== 'development' ? 80 : 3002); // default port to listen
 const basePath = process.env.BASE_PATH
-  ? process.env.BASE_PATH.replace(/\/+$/, "") // strip trailing slashes
-  : "";
+  ? process.env.BASE_PATH.replace(/\/+$/, '') // strip trailing slashes
+  : '';
 
-app.use(express.static("public"));
+app.use(express.static('public'));
 
-app.get(basePath + "/", (req, res) => {
-  res.send("Excalidraw collaboration server is up :)");
+app.get(basePath + '/', (req, res) => {
+  res.send('Excalidraw collaboration server is up :)');
 });
 
 const server = http.createServer(app);
@@ -37,80 +37,80 @@ server.listen(port, () => {
 
 try {
   const io = new SocketIO(server, {
-    transports: ["websocket", "polling"],
+    transports: ['websocket', 'polling'],
     cors: {
-      allowedHeaders: ["Content-Type", "Authorization"],
-      origin: process.env.CORS_ORIGIN || "*",
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      origin: process.env.CORS_ORIGIN || '*',
       credentials: true,
     },
     allowEIO3: true,
-    path: basePath + "/socket.io",
+    path: basePath + '/socket.io',
   });
 
-  io.on("connection", (socket) => {
-    ioDebug("connection established!");
-    io.to(`${socket.id}`).emit("init-room");
-    socket.on("join-room", async (roomID) => {
+  io.on('connection', socket => {
+    ioDebug('connection established!');
+    io.to(`${socket.id}`).emit('init-room');
+    socket.on('join-room', async roomID => {
       socketDebug(`${socket.id} has joined ${roomID}`);
       await socket.join(roomID);
       const sockets = await io.in(roomID).fetchSockets();
       if (sockets.length <= 1) {
-        io.to(`${socket.id}`).emit("first-in-room");
+        io.to(`${socket.id}`).emit('first-in-room');
       } else {
         socketDebug(`${socket.id} new-user emitted to room ${roomID}`);
-        socket.broadcast.to(roomID).emit("new-user", socket.id);
+        socket.broadcast.to(roomID).emit('new-user', socket.id);
       }
 
       io.in(roomID).emit(
-        "room-user-change",
-        sockets.map((socket) => socket.id),
+        'room-user-change',
+        sockets.map(socket => socket.id)
       );
     });
 
     socket.on(
-      "server-broadcast",
+      'server-broadcast',
       (roomID: string, encryptedData: ArrayBuffer, iv: Uint8Array) => {
         socketDebug(`${socket.id} sends update to ${roomID}`);
-        socket.broadcast.to(roomID).emit("client-broadcast", encryptedData, iv);
-      },
+        socket.broadcast.to(roomID).emit('client-broadcast', encryptedData, iv);
+      }
     );
 
     socket.on(
-      "server-volatile-broadcast",
+      'server-volatile-broadcast',
       (roomID: string, encryptedData: ArrayBuffer, iv: Uint8Array) => {
         socketDebug(`${socket.id} sends volatile update to ${roomID}`);
         socket.volatile.broadcast
           .to(roomID)
-          .emit("client-broadcast", encryptedData, iv);
-      },
+          .emit('client-broadcast', encryptedData, iv);
+      }
     );
 
-    socket.on("user-follow", async (payload: OnUserFollowedPayload) => {
+    socket.on('user-follow', async (payload: OnUserFollowedPayload) => {
       const roomID = `follow@${payload.userToFollow.socketId}`;
 
       switch (payload.action) {
-        case "FOLLOW": {
+        case 'FOLLOW': {
           await socket.join(roomID);
 
           const sockets = await io.in(roomID).fetchSockets();
-          const followedBy = sockets.map((socket) => socket.id);
+          const followedBy = sockets.map(socket => socket.id);
 
           io.to(payload.userToFollow.socketId).emit(
-            "user-follow-room-change",
-            followedBy,
+            'user-follow-room-change',
+            followedBy
           );
 
           break;
         }
-        case "UNFOLLOW": {
+        case 'UNFOLLOW': {
           await socket.leave(roomID);
 
           const sockets = await io.in(roomID).fetchSockets();
-          const followedBy = sockets.map((socket) => socket.id);
+          const followedBy = sockets.map(socket => socket.id);
 
           io.to(payload.userToFollow.socketId).emit(
-            "user-follow-room-change",
-            followedBy,
+            'user-follow-room-change',
+            followedBy
           );
 
           break;
@@ -118,30 +118,30 @@ try {
       }
     });
 
-    socket.on("disconnecting", async () => {
+    socket.on('disconnecting', async () => {
       socketDebug(`${socket.id} has disconnected`);
       for (const roomID of Array.from(socket.rooms)) {
         const otherClients = (await io.in(roomID).fetchSockets()).filter(
-          (_socket) => _socket.id !== socket.id,
+          _socket => _socket.id !== socket.id
         );
 
-        const isFollowRoom = roomID.startsWith("follow@");
+        const isFollowRoom = roomID.startsWith('follow@');
 
         if (!isFollowRoom && otherClients.length > 0) {
           socket.broadcast.to(roomID).emit(
-            "room-user-change",
-            otherClients.map((socket) => socket.id),
+            'room-user-change',
+            otherClients.map(socket => socket.id)
           );
         }
 
         if (isFollowRoom && otherClients.length === 0) {
-          const socketId = roomID.replace("follow@", "");
-          io.to(socketId).emit("broadcast-unfollow");
+          const socketId = roomID.replace('follow@', '');
+          io.to(socketId).emit('broadcast-unfollow');
         }
       }
     });
 
-    socket.on("disconnect", () => {
+    socket.on('disconnect', () => {
       socket.removeAllListeners();
       socket.disconnect();
     });
