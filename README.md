@@ -11,13 +11,13 @@ If you are not familiar with pm2: https://pm2.keymetrics.io/docs/usage/quick-sta
 - install
 
   ```sh
-  yarn
+  pnpm install
   ```
 
 - run development server
 
   ```sh
-  yarn start:dev
+  pnpm start:dev
   ```
 
 # Start with pm2

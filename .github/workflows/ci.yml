@@ -36,32 +36,32 @@ jobs:
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-      - uses: ./.github/actions/setup-yarn
-      - run: yarn build
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm build
 
   excalidraw-room-lint-and-typecheck:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-      - uses: ./.github/actions/setup-yarn
-      - run: yarn test:code
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm test:code
 
   excalidraw-room-format:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-      - uses: ./.github/actions/setup-yarn
-      - run: yarn test:other
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm test:other
 
   excalidraw-room-test:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-      - uses: ./.github/actions/setup-yarn
-      - run: yarn test
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm test
 
   dependency-review:
     runs-on: ubuntu-latest
@@ -78,3 +78,7 @@ jobs:
           # time-based grace period. License enforcement stays on.
           vulnerability-check: false
           allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CC0-1.0, Unlicense, BlueOak-1.0.0, Zlib, CC-BY-4.0
+          # uri-js declares "BSD-2-Clause AND BSD-2-Clause-Views". ESLint pulls
+          # it in through ajv as a dev dependency, so nothing ships it. Exempt
+          # the package instead of allowing BSD-2-Clause-Views for everything.
+          allow-dependencies-licenses: pkg:npm/uri-js

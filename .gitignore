@@ -106,7 +106,7 @@ dist
 
 .DS_Store
 dist
-.yarn/install-state.gz
+.pnpm-store/
 
 docker-compose.override.yml
 .claude/
