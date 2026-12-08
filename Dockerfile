@@ -1,40 +1,53 @@
-ARG NODE_VERSION=24.22.1
+ARG NODE_VERSION=24.22.3
 ARG ALPINE_VERSION=3.24
+ARG PNPM_VERSION=12.25.1
 
 FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS development
 
+ARG PNPM_VERSION
+
 WORKDIR /home/node/app
 
-# Enable Corepack to use the pinned Yarn version from package.json (packageManager field)
-RUN corepack enable
+RUN corepack enable \
+ && corepack prepare pnpm@${PNPM_VERSION} --activate
 
-COPY package.json yarn.lock ./
-RUN yarn
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
 FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS production_buildstage
-ENV NODE_ENV=production
+
+ARG PNPM_VERSION
 
 WORKDIR /home/node/app
 
-# Enable Corepack to use the pinned Yarn version from package.json (packageManager field)
-RUN corepack enable && corepack prepare yarn@stable --activate
+RUN corepack enable \
+ && corepack prepare pnpm@${PNPM_VERSION} --activate
 
-COPY package.json yarn.lock .yarnrc.yml ./
-RUN yarn install --immutable  --frozen-lockfile
+# The build needs the dev dependencies (tsc), so pnpm installs them although
+# NODE_ENV is production.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --prod=false
+
+ENV NODE_ENV=production
 
 COPY tsconfig.json ./
 COPY src ./src
-RUN yarn build
+RUN pnpm build
 
 FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS production
 ENV NODE_ENV=production
 ENV PM2_HOME=/home/node/app-pm2/.pm2
+ENV PNPM_HOME=/usr/local/share/pnpm
+# pnpm 11 and later install global binaries into PNPM_HOME/bin.
+ENV PATH=${PNPM_HOME}/bin:${PATH}
+
+ARG PNPM_VERSION
+
+RUN corepack enable \
+ && corepack prepare pnpm@${PNPM_VERSION} --activate
 
 # install pm2:
-RUN yarn global add pm2
-
-# Enable Corepack to use the pinned Yarn version from package.json (packageManager field)
-RUN corepack enable && corepack prepare yarn@stable --activate
+RUN pnpm add --global pm2
 
 # Create direcotry for pm2:
 RUN mkdir -p /home/node/app-pm2/ && chown -R nobody:nobody /home/node/app-pm2/
