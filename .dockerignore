@@ -8,3 +8,12 @@
 !pnpm-workspace.yaml
 !tsconfig.json
 !pm2.production.json
+
+# Never send these into the build context, even inside an allowed folder. The
+# * above already excludes them at the root, and **/ also matches them below
+# src/.
+**/.git
+**/.env*
+**/.npmrc
+**/*.pem
+**/node_modules/
